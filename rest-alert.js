@@ -6,15 +6,15 @@ export function clampAlertLevel(value){
  const n=Number(value);
  return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n/10)*10)):DEFAULT_ALERT_LEVEL;
 }
-export function readRestAlertLevel(){
+export function readRestAlertLevel(storage=typeof localStorage==='undefined'?null:localStorage){
  try {
-  const stored=localStorage.getItem(LEVEL_KEY);
-  return stored===null?DEFAULT_ALERT_LEVEL:clampAlertLevel(stored);
+  const stored=storage?.getItem?.(LEVEL_KEY);
+  return stored==null?DEFAULT_ALERT_LEVEL:clampAlertLevel(stored);
  }catch{return DEFAULT_ALERT_LEVEL;}
 }
-export function setRestAlertLevel(value){
+export function setRestAlertLevel(value,storage=typeof localStorage==='undefined'?null:localStorage){
  const level=clampAlertLevel(value);
- try{localStorage.setItem(LEVEL_KEY,String(level));}catch{}
+ try{storage?.setItem?.(LEVEL_KEY,String(level));}catch{}
  return level;
 }
 export function restAlertPlan(level=DEFAULT_ALERT_LEVEL){
