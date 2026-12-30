@@ -11,6 +11,7 @@ import {templateFromWorkout,templateToEntries,sanitizedTemplate,validSetCount,cl
 import {CATALOG_CATEGORIES,planCatalogInstall} from './exercise-catalog.js';
 import {muscleChoices,muscleLabel,exercisePrimaryMuscle,singleMuscleExercise} from './muscle-utils.js';
 import {restPreference,setRestPreference,readRestTimer,startRestTimer,pauseRestTimer,resumeRestTimer,resetRestTimer,adjustRestTimer,markRestAlerted,restTimeLabel} from './rest-timer.js';
+import {readRestAlertLevel,setRestAlertLevel,scheduleRestAlert} from './rest-alert.js';
 
 const $ = (s) => document.querySelector(s);
 const main = $('#main');
@@ -378,38 +379,39 @@ function renderFloatingRest(){
     (active?'<button type="button" class="btn secondary" data-action="rest-minus">−30s</button>'+
      '<button type="button" class="btn secondary" data-action="rest-plus">+30s</button>'+
      '<button type="button" class="btn secondary" data-action="rest-stop">Reset</button>':'')+
-    '</div><p class="helper">One rest timer for the workout. It continues while scrolling or when the app is in the background.</p>'+
+    '</div><div class="rest-alert-settings"><label for="rest-alert-volume">Alert volume <output data-rest-volume-label>'+readRestAlertLevel()+'%</output></label>'+    '<div class="rest-alert-volume-row"><input id="rest-alert-volume" data-rest-volume type="range" min="0" max="100" step="10" value="'+readRestAlertLevel()+'" aria-label="Rest alert volume">'+    '<button type="button" class="btn secondary small" data-action="rest-test-sound">Test sound</button></div></div>'+    '<p class="helper">The completion alert plays when the app is active. iPhone media volume, Silent Mode, and browser background restrictions can affect sound.</p>'+
    '</div></details></div>';
 }
 let restAudioContext=null;
 function unlockRestSound(){
- try {
+ try{
   const Context=window.AudioContext||window.webkitAudioContext;
-  if(!Context)return;
+  if(!Context)return Promise.resolve(false);
   if(!restAudioContext)restAudioContext=new Context();
-  if(restAudioContext.state==='suspended')restAudioContext.resume().catch(()=>{});
- } catch {}
+  if(restAudioContext.state==='suspended'){
+   return restAudioContext.resume().then(()=>restAudioContext.state==='running').catch(()=>false);
+  }
+  return Promise.resolve(restAudioContext.state==='running');
+ }catch{return Promise.resolve(false);}
 }
 function playRestSound(){
- try {
-  if(restAudioContext?.state==='suspended')restAudioContext.resume().catch(()=>{});
+ try{
+  const level=readRestAlertLevel();
+  if(level===0)return false;
   if(restAudioContext?.state==='running'){
-   const now=restAudioContext.currentTime;
-   [0,.28,.56].forEach(offset=>{
-    const oscillator=restAudioContext.createOscillator();
-    const volume=restAudioContext.createGain();
-    oscillator.type='sine';
-    oscillator.frequency.value=870;
-    volume.gain.setValueAtTime(.0001,now+offset);
-    volume.gain.exponentialRampToValueAtTime(.2,now+offset+.02);
-    volume.gain.exponentialRampToValueAtTime(.0001,now+offset+.22);
-    oscillator.connect(volume).connect(restAudioContext.destination);
-    oscillator.start(now+offset);
-    oscillator.stop(now+offset+.23);
-   });
+   const played=scheduleRestAlert(restAudioContext,level);
+   if(played&&navigator.vibrate)navigator.vibrate([230,110,230,110,280]);
+   return played;
   }
-  if(navigator.vibrate)navigator.vibrate([180,90,180]);
- } catch {}
+  // A previously unlocked context may need resuming after an interruption;
+  // iOS can still reject background playback without a fresh user gesture.
+  if(restAudioContext?.state==='suspended'){
+   restAudioContext.resume().then(()=>{
+    if(restAudioContext?.state==='running')scheduleRestAlert(restAudioContext,level);
+   }).catch(()=>{});
+  }
+ }catch{}
+ return false;
 }
 function refreshRestTimers(){
  const timer=readRestTimer();
@@ -1049,6 +1051,14 @@ async function action(name,el) {
   state.previousOpenId=shouldOpen?el.dataset.id:null;
   return;
  }
+ if(name==='rest-test-sound'){
+  if(!s||s.status!=='active')return;
+  const ready=await unlockRestSound();
+  if(!ready){toast('Unable to play sound. Check iPhone audio settings.');return;}
+  if(readRestAlertLevel()===0){toast('Alert volume is muted. Increase it to test.');return;}
+  playRestSound();
+  return;
+ }
  if(['rest-start','rest-stop','rest-pause','rest-resume','rest-plus','rest-minus'].includes(name)){
   if(!s||s.status!=='active')return;
   const timer=readRestTimer();
@@ -1204,6 +1214,12 @@ function validateEntry(input,value,showError=false) {
 }
 
 document.addEventListener('input',ev=>{
+ if(ev.target.matches?.('[data-rest-volume]')){
+  const level=setRestAlertLevel(ev.target.value);
+  const label=main.querySelector('[data-rest-volume-label]');
+  if(label)label.textContent=level+'%';
+  return;
+ }
  if(ev.target.id==='exercise-entry-name')renderExerciseSuggestions(ev.target);
  if(ev.target.id==='progress-exercise-search')renderProgressExerciseSuggestions(ev.target);
  if(ev.target.id==='template-exercise-name')renderTemplateExerciseSuggestions(ev.target);

@@ -374,3 +374,11 @@
 @media print{.floating-rest{display:none!important}}
 /* Keep the fixed control away from the keyboard during set entry. */
 #app.has-floating-rest:has(main .detail input:focus) .floating-rest,#app.has-floating-rest:has(main .card input:focus) .floating-rest{display:none}
+
+/* Optional rest-alert sound settings in the existing floating timer. */
+.rest-alert-settings{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:9px}
+.rest-alert-settings>label{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--text)}
+.rest-alert-settings output{font-variant-numeric:tabular-nums;color:var(--muted)}
+.rest-alert-volume-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.rest-alert-volume-row input[type="range"]{min-width:0;width:100%;height:34px;accent-color:var(--accent);touch-action:pan-x;cursor:pointer}
+.rest-alert-volume-row .btn{min-height:43px;white-space:nowrap}
