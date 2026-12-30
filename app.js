@@ -1214,6 +1214,12 @@ function validateEntry(input,value,showError=false) {
 }
 
 document.addEventListener('input',ev=>{
+ if(ev.target.matches?.('[data-rest-volume]')){
+  const level=setRestAlertLevel(ev.target.value);
+  const label=main.querySelector('[data-rest-volume-label]');
+  if(label)label.textContent=level+'%';
+  return;
+ }
  if(ev.target.id==='exercise-entry-name')renderExerciseSuggestions(ev.target);
  if(ev.target.id==='progress-exercise-search')renderProgressExerciseSuggestions(ev.target);
  if(ev.target.id==='template-exercise-name')renderTemplateExerciseSuggestions(ev.target);
